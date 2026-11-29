@@ -1,0 +1,16 @@
+# secrets — never commit
+web/config.local.js
+**/token.txt
+
+# python
+__pycache__/
+*.pyc
+.venv/
+
+# os
+.DS_Store
+Thumbs.db
+
+# test output
+tests/screenshots/
+.pytest_cache/
