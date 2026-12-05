@@ -1,7 +1,6 @@
-// Copy to config.local.js (git-ignored) and fill in the token.
-// The token must match server-mac/token.txt and server-win/token.txt.
+// Copy to config.local.js (git-ignored). No secrets in here: the Mac serves
+// this file to anyone on the network. The token goes on the phone (see README).
 window.MC_CONFIG = {
-  token: "PASTE_TOKEN_HERE",
   targets: {
     mac: "", // empty = same origin (the Mac serves this page)
     win: "http://DESKTOP-M1OAC0G.local:8765",

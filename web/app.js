@@ -26,10 +26,16 @@ const LAYOUT = [
 
 const CFG = window.MC_CONFIG;
 
+// The token lives only on the phone, never in a file the Mac serves: open the
+// page once as .../#t=<token>. The part after # is never sent to a server.
+const hashToken = new URLSearchParams(location.hash.slice(1)).get("t");
+if (hashToken) localStorage.setItem("mc_token", hashToken);
+const TOKEN = hashToken || localStorage.getItem("mc_token");
+
 function call(target, path, method = "GET") {
   return fetch(CFG.targets[target] + path, {
     method,
-    headers: { "X-Token": CFG.token },
+    headers: { "X-Token": TOKEN },
     signal: AbortSignal.timeout(4000),
   });
 }
@@ -87,10 +93,16 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") keepAwake();
 });
 
-if (!CFG || !CFG.token || CFG.token === "PASTE_TOKEN_HERE") {
+function showError(text) {
   const err = document.getElementById("error");
-  err.textContent = "Missing web/config.local.js — copy config.example.js and set the token.";
+  err.textContent = text;
   err.hidden = false;
+}
+
+if (!CFG) {
+  showError("Missing web/config.local.js — copy config.example.js.");
+} else if (!TOKEN) {
+  showError("No token on this phone — open this page once as …/#t=<token>.");
 } else {
   render();
   keepAwake();

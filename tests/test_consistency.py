@@ -53,3 +53,8 @@ def test_secrets_are_gitignored():
     ignore = (ROOT / ".gitignore").read_text().splitlines()
     assert "web/config.local.js" in ignore and "**/token.txt" in ignore
     assert '<script src="config.local.js">' in (ROOT / "web" / "index.html").read_text()
+
+
+def test_served_config_holds_no_token():
+    """The Mac serves web/ to anyone on the network, so the token must not be in it."""
+    assert not re.search(r"\btoken\s*:", CONFIG)

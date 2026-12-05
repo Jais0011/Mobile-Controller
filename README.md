@@ -19,10 +19,11 @@ Each server runs only the commands in its `ACTIONS` dict, and the request can on
 ```sh
 openssl rand -hex 24 > server-mac/token.txt
 cp server-mac/token.txt server-win/token.txt
-cp web/config.example.js web/config.local.js   # then paste the token in
+cp web/config.example.js web/config.local.js
 ```
 
 `token.txt` and `config.local.js` are git-ignored. You can set `MC_TOKEN` instead of using `token.txt`.
+Don't put the token in `config.local.js`: the Mac serves everything in `web/` without a token, so anyone on the network could read it. The token only goes on the phone (step 4).
 
 ### 2. Mac mini
 
@@ -49,7 +50,7 @@ py -m venv .venv; .venv\Scripts\pip install -r requirements.txt
 
 ### 4. iPhone
 
-1. Open `http://Jasons-Mac-Mini.local:8765` in Safari, then Share → **Add to Home Screen**.
+1. Open `http://Jasons-Mac-Mini.local:8765/#t=<token>` in Safari, then Share → **Add to Home Screen** from that page. Home Screen apps keep their own storage, so the saved link has to carry the token. The part after `#` stays on the phone and is never sent to the Mac.
 2. Settings → Display & Brightness → Auto-Lock → **Never**. Keep it on a charger.
 3. Optional: use Guided Access to lock the phone to this app.
 
