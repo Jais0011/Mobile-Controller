@@ -21,6 +21,7 @@ from conftest import MAC, ROOT, TOKEN, WIN
 pw = pytest.importorskip("playwright.sync_api")
 
 MAC_URL, WIN_URL = "http://localhost:18765", "http://127.0.0.1:18766"
+PHONE_URL = f"{MAC_URL}/#t={TOKEN}"  # what the Home Screen bookmark opens
 SHOTS = Path(os.environ.get("MC_SHOTS", ROOT / "tests" / "screenshots"))
 
 
@@ -47,8 +48,7 @@ def env(tmp_path_factory):
     web = tmp / "web"
     shutil.copytree(ROOT / "web", web, ignore=shutil.ignore_patterns("config.local.js", "config.js"))
     (web / "config.local.js").write_text(
-        (ROOT / "web" / "config.example.js").read_text()
-        .replace("PASTE_TOKEN_HERE", TOKEN).replace("http://DESKTOP-M1OAC0G.local:8765", WIN_URL))
+        (ROOT / "web" / "config.example.js").read_text().replace("http://DESKTOP-M1OAC0G.local:8765", WIN_URL))
     logs = {"mac": tmp / "mac.log", "win": tmp / "win.log"}
     for log in logs.values():
         log.touch()
@@ -84,7 +84,7 @@ def logged(log):
 def test_dashboard_taps_reach_the_right_server(env, browser):
     logs, _ = env
     page, errors = new_page(browser)
-    page.goto(MAC_URL)
+    page.goto(PHONE_URL)
     sections = page.locator("section")
     assert sections.count() == 2
     assert page.locator("#error").is_hidden()
@@ -111,7 +111,7 @@ def test_dashboard_taps_reach_the_right_server(env, browser):
 
 def test_landscape_layout(env, browser):
     page, errors = new_page(browser, viewport={"width": 844, "height": 390}, is_mobile=True)
-    page.goto(MAC_URL)
+    page.goto(PHONE_URL)
     a, b = (page.locator("section").nth(i).bounding_box() for i in range(2))
     assert abs(a["y"] - b["y"]) < 1 and a["x"] < b["x"], "panels should sit side by side"
     page.screenshot(path=SHOTS / "iphone12-landscape.png")
@@ -121,10 +121,7 @@ def test_landscape_layout(env, browser):
 def test_wrong_token_shows_failure_and_runs_nothing(env, browser):
     logs, _ = env
     page, _ = new_page(browser)
-    page.route("**/config.local.js", lambda r: r.fulfill(
-        content_type="application/javascript",
-        body=f'window.MC_CONFIG={{token:"{"x" * 48}",targets:{{mac:"",win:"{WIN_URL}"}}}};'))
-    page.goto(MAC_URL)
+    page.goto(f"{MAC_URL}/#t={'x' * 48}")
     before = {k: len(logged(v)) for k, v in logs.items()}
     for i in range(2):
         pw.expect(page.locator("section").nth(i).locator(".dot")).to_have_class("dot down", timeout=5000)
@@ -137,9 +134,26 @@ def test_wrong_token_shows_failure_and_runs_nothing(env, browser):
 def test_missing_config_shows_banner(env, browser):
     page, _ = new_page(browser)
     page.route("**/config.local.js", lambda r: r.fulfill(status=404, body=""))
+    page.goto(PHONE_URL)
+    pw.expect(page.locator("#error")).to_be_visible()
+    assert page.locator("section").count() == 0
+
+
+def test_missing_token_shows_banner(env, browser):
+    page, _ = new_page(browser)
     page.goto(MAC_URL)
     pw.expect(page.locator("#error")).to_be_visible()
     assert page.locator("section").count() == 0
+
+
+def test_token_is_remembered_and_never_sent_to_mac(env, browser):
+    page, _ = new_page(browser)
+    page.goto(PHONE_URL)
+    pw.expect(page.locator("section").first.locator(".dot")).to_have_class("dot up", timeout=5000)
+    page.goto(MAC_URL)  # later visit without the #t= link: token comes from localStorage
+    pw.expect(page.locator("section").first.locator(".dot")).to_have_class("dot up", timeout=5000)
+    js = page.request.get(f"{MAC_URL}/config.local.js").text()
+    assert TOKEN not in js
 
 
 def test_windows_offline_turns_red(env, browser):
@@ -148,7 +162,7 @@ def test_windows_offline_turns_red(env, browser):
     procs["win"].kill()
     procs["win"].wait()
     page, _ = new_page(browser)
-    page.goto(MAC_URL)
+    page.goto(PHONE_URL)
     win = page.locator("section").nth(1)
     pw.expect(win.locator(".dot")).to_have_class("dot down", timeout=6000)
     pw.expect(page.locator("section").nth(0).locator(".dot")).to_have_class("dot up")
